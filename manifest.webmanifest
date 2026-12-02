@@ -1,6 +1,6 @@
 {
-  "name": "Мои слова",
-  "short_name": "Слова",
+  "name": "Мои слова GPT",
+  "short_name": "Слова GPT",
   "description": "Карточки для слов из Google Переводчика",
   "lang": "ru",
   "start_url": "./",
@@ -14,3 +14,4 @@
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
+
