@@ -6,9 +6,6 @@ import { speak, englishVoices, ttsAvailable } from './tts.js';
 import { VERBS } from '../data/verbs.js';
 import * as M from './motion.js';
 
-// Версия приложения: меняй при каждом обновлении вместе с VERSION в sw.js
-export const APP_VERSION = '0.7';
-export const APP_DATE = '09.11.2026';
 const DAY = 86400000;
 let S = null;
 const ui = {
@@ -599,35 +596,23 @@ SCREENS.big = () => {
   if (!ready) D.loadDict().then(() => { if (ui.route === 'big') render(); }).catch(() => toast('Словарь не загрузился'));
   const head = `<div class="big-head">
       <div style="display:flex;align-items:center;gap:12px"><button class="icon-btn" data-a="${ui.bigWord ? 'big-back' : 'home'}" aria-label="Назад">${I.back}</button>
-        <div><h1>Большой словарь</h1><div class="sub">Системный · англ. ⇄ рус. · работает офлайн</div></div></div>
-      <label class="search">${I.search}<span class="sr">Поиск в большом словаре</span><input data-in="big-q" value="${esc(ui.bigQ)}" placeholder="Слово по-английски или по-русски" autocomplete="off" autocapitalize="off" spellcheck="false" ></label>
+        <div><h1>Большой словарь</h1><div class="sub">Системный · англо-русский · работает офлайн</div></div></div>
+      <label class="search">${I.search}<span class="sr">Поиск в большом словаре</span><input data-in="big-q" value="${esc(ui.bigQ)}" placeholder="Английское слово" autocomplete="off" autocapitalize="off" spellcheck="false" lang="en"></label>
     </div>`;
   if (!ready) return `<main class="screen">${head}<p class="hint" style="text-align:center">Загружаю словарь…</p></main>`;
-  if (ui.bigWord) return `<main class="screen">${head}${ui.bigWord.startsWith('ru:') ? ruEntryHtml(ui.bigWord.slice(3)) : entryHtml(ui.bigWord)}</main>`;
+  if (ui.bigWord) return `<main class="screen">${head}${entryHtml(ui.bigWord)}</main>`;
   return `<main class="screen">${head}<div id="bigres">${bigResultsHtml()}</div></main>`;
 };
 function bigResultsHtml() {
   const q = ui.bigQ.trim();
-  if (!q) return `<p class="hint" style="text-align:center;padding:24px 10px">Вводи слово по-английски или по-русски. Найденное можно сразу добавить в любой пак.</p>`;
-  if (D.isCyr(q)) {
-    const res = D.searchRu(q, 40);
-    if (!res.length) return `<p class="hint" style="text-align:center;padding:24px 10px" data-key="none">Такого русского слова в словаре нет.</p>`;
-    return `<div class="sugg">${res.map((r) => `<button data-key="r-${esc(r.ru)}" data-a="big-open" data-w="ru:${esc(r.ru)}"><span>${esc(r.ru)}</span><small lang="en">${esc(r.en.slice(0, 4).join(', '))}</small></button>`).join('')}</div>`;
+  if (!q) return `<p class="hint" style="text-align:center;padding:24px 10px">Начни вводить английское слово. Найденное можно сразу добавить в любой пак.</p>`;
+  const res = D.search(q, 40);
+  if (!res.length) {
+    const hit = D.lookup(q);
+    if (hit) return `<div class="sugg"><button data-key="s-${esc(hit.word)}" data-a="big-open" data-w="${esc(hit.word)}"><span lang="en">${esc(hit.word)}</span><small>${esc(D.shortTranslation(hit.groups, 3))}</small></button></div><p class="hint">Похоже на форму слова «${esc(hit.word)}».</p>`;
+    return `<p class="hint" style="text-align:center;padding:24px 10px">Такого слова в словаре нет.</p>`;
   }
-  const base = D.baseForm(q);
-  const res = D.search(q, 40).filter((k) => k !== base);
-  const baseRow = base ? (() => { const e = D.exact(base); return `<button data-key="s-${esc(base)}" data-a="big-open" data-w="${esc(base)}"><span><span lang="en">${esc(base)}</span><small style="display:block;max-width:none;font-size:12px">форма «${esc(q.toLowerCase())}»</small></span><small>${esc(e ? D.shortTranslation(e.groups, 3) : '')}</small></button>`; })() : '';
-  if (!res.length && !base) return `<p class="hint" style="text-align:center;padding:24px 10px" data-key="none">Такого слова в словаре нет.</p>`;
-  return `<div class="sugg">${baseRow}${res.map((k) => { const e = D.exact(k); return `<button data-key="s-${esc(k)}" data-a="big-open" data-w="${esc(k)}"><span lang="en">${esc(k)}</span><small>${esc(e ? D.shortTranslation(e.groups, 3) : '')}</small></button>`; }).join('')}</div>`;
-}
-function ruEntryHtml(word) {
-  const e = D.ruEntry(word);
-  if (!e) return '<p class="hint">Слово не найдено.</p>';
-  return `<div class="entry" style="gap:16px">
-    <span class="w">${esc(e.ru)}</span>
-    <div class="grp"><small>по-английски</small></div>
-  </div>
-  <div class="sugg" style="margin-top:-12px">${e.en.map((en) => { const x = D.exact(en); return `<button data-key="s-${esc(en)}" data-a="big-open" data-w="${esc(en)}"><span lang="en">${esc(en)}${x && x.ipa ? ` <small style="display:inline;color:var(--muted);font-weight:500">[${esc(x.ipa)}]</small>` : ''}</span><small>${esc(x ? D.shortTranslation(x.groups, 2) : '')}</small></button>`; }).join('')}</div>`;
+  return `<div class="sugg">${res.map((k) => { const e = D.exact(k); return `<button data-key="s-${esc(k)}" data-a="big-open" data-w="${esc(k)}"><span lang="en">${esc(k)}</span><small>${esc(e ? D.shortTranslation(e.groups, 3) : '')}</small></button>`; }).join('')}</div>`;
 }
 function entryHtml(word) {
   const e = D.exact(word);
@@ -640,7 +625,6 @@ function entryHtml(word) {
       <div style="display:flex;flex-direction:column;gap:4px;min-width:0"><span class="w" lang="en">${esc(word)}</span>${e.ipa ? `<span class="ipa">[${esc(e.ipa)}]</span>` : ''}</div>
       ${ttsOn() ? `<button class="speak" data-a="speak-text" data-w="${esc(word)}" aria-label="Произнести слово">${I.speaker}</button>` : ''}</div>
     ${e.groups.map((g) => `<div class="grp"><small>${esc(posFull(g[0]))}</small>${g[1].map((t) => `<span>${esc(t)}</span>`).join('')}</div>`).join('')}
-    ${(() => { const sim = D.similar(word, 10); return sim.length ? `<div class="grp"><small>Похожие по смыслу</small><div class="syn">${sim.map((x) => `<button class="chip" data-a="big-open" data-w="${esc(x)}" lang="en">${esc(x)}</button>`).join('')}</div></div>` : ''; })()}
   </div>
   <div class="spacer"></div>
   ${mine ? `<p class="note-in" style="text-align:center">Уже в твоём словаре${where ? ': ' + esc(where) : ''}</p><button class="btn light" data-a="word" data-id="${mine.id}">Открыть карточку слова</button>`
@@ -694,10 +678,8 @@ function startVerbs() {
 }
 function prepVerb() {
   const vs = ui.vs; const v = vs.list[vs.idx]; if (!v) return;
-  const correct = [altOf(v[1])[0], altOf(v[2])[0]]; // если формы совпадают — две одинаковые плашки
-  const fakes = fakeForms(v).filter((x) => !correct.includes(x)).slice(0, 4);
-  const chips = SRS.shuffle([...correct, ...fakes]).map((t, i) => ({ id: i, t }));
-  vs.cur = { chips, v2: '', v3: '', v2id: -1, v3id: -1, checked: false };
+  const chips = SRS.shuffle([altOf(v[1])[0], altOf(v[2])[0], ...fakeForms(v).slice(0, 4)]);
+  vs.cur = { chips: [...new Set(chips)], v2: '', v3: '', checked: false };
   vs.anim = 'card';
 }
 SCREENS.verbs = () => {
@@ -715,21 +697,19 @@ SCREENS.verbs = () => {
   const ok3 = altOf(v[2]).includes(c.v3.trim().toLowerCase());
   const boxCls = (val, ok, active, key) => (c.checked ? (ok ? 'ok' + (c.justChecked ? ' pulse' : '') : 'bad' + (c.justChecked ? ' shake' : '')) : val ? 'filled' + (c.justFilled === key ? ' pop-fill' : '') : active ? 'active' : '');
   const slots = vs.mode === 'choose'
-    ? `<div class="slot"><small>Past Simple</small><button class="box ${boxCls(c.v2, ok2, !c.v2, 'v2')}" data-a="vslot" data-k="v2" ${c.checked || !c.v2 ? 'aria-disabled="true"' : 'aria-label="Убрать ' + esc(c.v2) + '"'}>${esc(c.v2 || '?')}</button>${c.checked && !ok2 ? `<span class="fix">верно: <b lang="en">${esc(v[1].replace(/\//g, ' / '))}</b></span>` : ''}</div>
-       <div class="slot"><small>Past Participle</small><button class="box ${boxCls(c.v3, ok3, (c.v2 || c.v3) && !c.v3 && !!c.v2, 'v3')}" data-a="vslot" data-k="v3" ${c.checked || !c.v3 ? 'aria-disabled="true"' : 'aria-label="Убрать ' + esc(c.v3) + '"'}>${esc(c.v3 || '?')}</button>${c.checked && !ok3 ? `<span class="fix">верно: <b lang="en">${esc(v[2].replace(/\//g, ' / '))}</b></span>` : ''}</div>`
-    : `<div class="slot"><label for="v2" style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase">Past Simple</label><input id="v2" data-in="v2" value="${esc(c.v2)}" class="${c.checked ? (ok2 ? 'ok' : 'bad') : ''}" autocapitalize="off" autocomplete="off" spellcheck="false" ${c.checked ? 'readonly' : ''}>${c.checked && !ok2 ? `<span class="fix">верно: <b lang="en">${esc(v[1].replace(/\//g, ' / '))}</b></span>` : ''}</div>
-       <div class="slot"><label for="v3" style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase">Past Participle</label><input id="v3" data-in="v3" value="${esc(c.v3)}" class="${c.checked ? (ok3 ? 'ok' : 'bad') : ''}" autocapitalize="off" autocomplete="off" spellcheck="false" ${c.checked ? 'readonly' : ''}>${c.checked && !ok3 ? `<span class="fix">верно: <b lang="en">${esc(v[2].replace(/\//g, ' / '))}</b></span>` : ''}</div>`;
+    ? `<div class="slot"><small>Past Simple</small><span class="box ${boxCls(c.v2, ok2, !c.v2, 'v2')}">${esc(c.v2 || '?')}</span></div>
+       <div class="slot"><small>Past Participle</small><span class="box ${boxCls(c.v3, ok3, c.v2 && !c.v3, 'v3')}">${esc(c.v3 || '?')}</span></div>`
+    : `<div class="slot"><label for="v2" style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase">Past Simple</label><input id="v2" data-in="v2" value="${esc(c.v2)}" class="${c.checked ? (ok2 ? 'ok' : 'bad') : ''}" autocapitalize="off" autocomplete="off" spellcheck="false" ${c.checked ? 'readonly' : ''}></div>
+       <div class="slot"><label for="v3" style="font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase">Past Participle</label><input id="v3" data-in="v3" value="${esc(c.v3)}" class="${c.checked ? (ok3 ? 'ok' : 'bad') : ''}" autocapitalize="off" autocomplete="off" spellcheck="false" ${c.checked ? 'readonly' : ''}></div>`;
   return `<main class="screen">
     <div class="topbar"><button class="icon-btn" data-a="home" aria-label="Закончить">${I.close}</button>
       <h1 style="font-size:17px">Неправильные глаголы<span class="sub">${vs.idx + 1} из ${vs.list.length} · <span class="lv w-${SRS.levelKey(p.level)}" style="margin-left:0">${esc(SRS.toNextText(p))}</span></span></h1></div>
     <div class="seg"><button class="${vs.mode === 'choose' ? 'on' : ''}" data-a="vmode" data-v="choose">Выбор форм</button><button class="${vs.mode === 'type' ? 'on' : ''}" data-a="vmode" data-v="type">Ввод с клавиатуры</button></div>
     <div class="vcard ${vs.anim === 'card' ? 'card-in' : ''}"><div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span class="word" lang="en">${esc(v[0])}</span><span class="tr">${esc(v[3])}</span></div>
-      <hr>${c.checked
-        ? `<div class="vresult ${ok2 && ok3 ? 'ok' : 'bad'}" data-key="vres" data-appear="pop"><b>${ok2 && ok3 ? 'Верно!' : ok2 || ok3 ? 'Почти: одна форма неверная' : 'Обе формы неверные'}</b><span lang="en">${esc(v[0])} — ${esc(v[1].replace(/\//g, ' / '))} — ${esc(v[2].replace(/\//g, ' / '))}</span></div>`
-        : `<span class="hint" style="font-size:14px;font-weight:700">${vs.mode === 'choose' && (c.v2 || c.v3) ? 'Нажми на форму, чтобы убрать её' : 'Заполни две формы глагола'}</span>`}
+      <hr><span class="hint" style="font-size:14px;font-weight:700">${c.checked ? (ok2 && ok3 ? 'Верно!' : 'Правильно: ' + esc(v[1]) + ' · ' + esc(v[2])) : 'Заполни две формы глагола'}</span>
       <div class="slots">${slots}</div></div>
     ${vs.mode === 'choose' && !c.checked ? `<span class="hint" data-key="vlabel" style="font-size:13px;font-weight:700;padding-left:4px">Варианты</span>
-      <div class="vchips" data-key="vchips" style="margin-top:-8px">${c.chips.map((ch) => `<button class="${ch.id === c.v2id || ch.id === c.v3id ? 'used' : ''}" data-key="vc-${ch.id}" data-a="vchip" data-v="${ch.id}" lang="en">${esc(ch.t)}</button>`).join('')}</div>` : ''}
+      <div class="vchips" data-key="vchips" style="margin-top:-8px">${c.chips.map((t) => `<button class="${t === c.v2 || t === c.v3 ? 'used' : ''}" data-a="vchip" data-v="${esc(t)}" lang="en">${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="spacer"></div>
     <div style="display:flex;gap:10px">
       ${c.checked ? `<button class="btn accent" data-key="vnext" data-appear="up" data-a="vnext">Дальше</button>`
@@ -795,7 +775,7 @@ SCREENS.settings = () => {
       <button class="set-row danger" data-a="reset-progress"><b>Сбросить весь прогресс</b></button>
       <button class="set-row danger" data-a="wipe"><b>Удалить все слова и паки</b></button>
     </div></section>
-    <p class="foot">Версия ${APP_VERSION} от ${APP_DATE} · Все данные хранятся только на этом телефоне<br>Словарь: Викисловарь (CC BY-SA), произношения: CMUdict</p>
+    <p class="foot">Версия 0.1 · Все данные хранятся только на этом телефоне<br>Словарь: Викисловарь (CC BY-SA), произношения: CMUdict</p>
   </main>`;
 };
 function agoText(ts) {
@@ -857,8 +837,7 @@ function overlayHtml() {
       <hr>
       ${item('backup', 'backup', 'Резервная копия', '', false, true)}
       ${item('settings', 'settings', 'Настройки', '', ui.route === 'settings', true)}
-      <div class="note">Все слова и прогресс хранятся только на этом телефоне. Резервную копию можно сохранить в iCloud Drive.</div>
-      <div class="ver">Версия ${APP_VERSION} · ${APP_DATE}</div></nav>`;
+      <div class="note">Все слова и прогресс хранятся только на этом телефоне. Резервную копию можно сохранить в iCloud Drive.</div></nav>`;
   }
   const sheet = (inner, label) => back + `<div class="sheet ${still ? 'still' : ''}" role="dialog" aria-label="${esc(label)}"><span class="grab" aria-hidden="true"></span>${inner}</div>`;
   if (o.type === 'filters') {
@@ -884,9 +863,29 @@ function overlayHtml() {
     return sheet(`<h3>${esc(p.name)}</h3><div style="display:flex;flex-direction:column">
       <button class="sheet-row" data-a="study-pack" data-id="${p.id}"><b>Учить весь пак</b>${I.chevR}</button>
       <button class="sheet-row" data-a="rename-pack" data-id="${p.id}"><b>Переименовать</b>${I.chevR}</button>
-      ${p.source === 'import' ? `<button class="sheet-row" data-a="resplit" data-id="${p.id}"><span><b>Разбить заново</b><small>Сейчас: ${p.parts.length} ${plural(p.parts.length, 'часть', 'части', 'частей')}</small></span>${I.chevR}</button>` : ''}
+      <button class="sheet-row" data-a="resplit" data-id="${p.id}"><span><b>${p.parts.length > 1 ? 'Пересобрать' : 'Разбить на части'}</b><small>${p.parts.length > 1 ? 'Сейчас: ' + p.parts.length + ' ' + plural(p.parts.length, 'часть', 'части', 'частей') : slov(packWordIds(p).length)}</small></span>${I.chevR}</button>
       <button class="sheet-row" data-a="reset-pack" data-id="${p.id}"><b>Сбросить прогресс пака</b>${I.chevR}</button>
       <button class="sheet-row" data-a="delete-pack" data-id="${p.id}"><b style="color:var(--bad-fg)">Удалить пак со словами</b></button></div>`, 'Действия с паком');
+  }
+  if (o.type === 'pack-split') {
+    const p = S.packs.find((x) => x.id === o.id); if (!p) return '';
+    const n = packWordIds(p).filter((id) => S.words[id]).length;
+    const selected = ui.splitSize === 'custom' ? 'custom' : Number(ui.splitSize);
+    const size = selected === 'custom' ? parseInt(ui.splitCustom || '', 10) || 0 : selected;
+    const sizes = size > 0 ? IMP.splitSizes(n, size) : [n];
+    const count = sizes.length;
+    const hint = !n ? 'В паке пока нет слов.' : count === 1 ? 'Получится одна часть без деления.' : `Получится ${count} ${plural(count, 'часть', 'части', 'частей')} примерно по ${Math.min(...sizes)}–${Math.max(...sizes)} слов.`;
+    return sheet(`<h3>${p.parts.length > 1 ? 'Пересобрать части' : 'Разбить на части'}</h3>
+      <p class="hint" style="margin:0 0 8px">${esc(p.name)} · ${slov(n)}</p>
+      <div class="seg">
+        <button class="${selected === 25 ? 'on' : ''}" data-a="split-size" data-v="25">по 25</button>
+        <button class="${selected === 50 ? 'on' : ''}" data-a="split-size" data-v="50">по 50</button>
+        <button class="${selected === 'custom' ? 'on' : ''}" data-a="split-size" data-v="custom">своё</button>
+      </div>
+      ${selected === 'custom' ? `<label class="hint" for="split-custom">Слов в одной части</label><input id="split-custom" class="input" data-in="split-custom" inputmode="numeric" value="${esc(ui.splitCustom || '')}" placeholder="Например, 20">` : ''}
+      <span class="hint" id="pack-split-hint">${esc(hint)}</span>
+      <button class="btn accent" data-a="apply-resplit" ${n && size > 0 ? '' : 'disabled'}>${p.parts.length > 1 ? 'Пересобрать части' : 'Разбить на части'}</button>
+      <button class="btn" data-a="close-ov">Отмена</button>`, 'Разбиение пака на части');
   }
   if (o.type === 'part-menu') {
     const f = findPart(o.id); if (!f) return '';
@@ -980,15 +979,22 @@ const ACTIONS = {
   },
   resplit: (el) => {
     const p = S.packs.find((x) => x.id === el.dataset.id); if (!p) return;
-    const v = prompt('Сколько слов примерно в одной части?', String(S.settings.partSize));
-    const size = parseInt(v, 10); if (!size || size < 1) return;
-    const ids = packWordIds(p);
-    const sizes = IMP.splitSizes(ids.length, size);
-    let k = 0;
+    ui.splitSize = [25, 50].includes(S.settings.partSize) ? S.settings.partSize : 'custom'; ui.splitCustom = ui.splitSize === 'custom' ? String(S.settings.partSize) : '';
+    ui.overlay = { type: 'pack-split', id: p.id }; rerenderOverlay();
+  },
+  'split-size': (el) => {
+    ui.splitSize = el.dataset.v === 'custom' ? 'custom' : Number(el.dataset.v);
+    rerenderOverlay();
+  },
+  'apply-resplit': () => {
+    const p = S.packs.find((x) => x.id === ui.overlay?.id); if (!p) return;
+    const rawSize = ui.splitSize === 'custom' ? ui.splitCustom : ui.splitSize;
+    const size = parseInt(rawSize, 10); const ids = packWordIds(p).filter((id) => S.words[id]);
+    if (!size || size < 1 || !ids.length) return;
+    const sizes = IMP.splitSizes(ids.length, size); let k = 0;
     p.parts = sizes.map((sz, i) => {
       const part = { id: uid('pt'), name: sizes.length > 1 ? 'Часть ' + (i + 1) : '', wordIds: ids.slice(k, k + sz) };
-      k += sz; part.wordIds.forEach((id) => { S.words[id].partId = part.id; });
-      return part;
+      k += sz; part.wordIds.forEach((id) => { S.words[id].partId = part.id; }); return part;
     });
     save(); ui.overlay = null; ui.expanded[p.id] = true; render();
     toast(sizes.length + ' ' + plural(sizes.length, 'часть', 'части', 'частей'));
@@ -1033,9 +1039,9 @@ const ACTIONS = {
     if (!confirm('Удалить «' + w.en + '»?')) return;
     deleteWords([w.id]); ui.overlay = null; save(); render();
   },
-  big: () => go('big', { bigWord: null, bigStack: [] }),
-  'big-open': (el) => { ui.bigStack = ui.bigStack || []; if (ui.bigWord) ui.bigStack.push(ui.bigWord); ui.bigWord = el.dataset.w; ui.anim = 'fwd'; render(); window.scrollTo(0, 0); },
-  'big-back': () => { ui.bigWord = (ui.bigStack && ui.bigStack.pop()) || null; ui.anim = 'back'; render(); },
+  big: () => go('big', { bigWord: null }),
+  'big-open': (el) => { ui.bigWord = el.dataset.w; ui.anim = 'fwd'; render(); window.scrollTo(0, 0); },
+  'big-back': () => { ui.bigWord = null; ui.anim = 'back'; render(); },
   'add-to-pack': (el) => {
     if (!S.packs.length) {
       const name = prompt('Паков пока нет. Название нового пака:', 'Мои слова');
@@ -1051,17 +1057,9 @@ const ACTIONS = {
     S.packs.push(p); addWordToPart(ui.overlay.word, p.parts[0].id);
   },
   verbs: () => startVerbs(),
-  vmode: (el) => { ui.vs.mode = el.dataset.v; Object.assign(ui.vs.cur, { v2: '', v3: '', v2id: -1, v3id: -1 }); render(); if (el.dataset.v === 'type') { const i = document.getElementById('v2'); if (i) i.focus(); } },
-  vchip: (el) => {
-    const c = ui.vs.cur; if (c.checked) return;
-    const id = +el.dataset.v; const ch = c.chips.find((x) => x.id === id); if (!ch) return;
-    if (id === c.v2id) { c.v2 = ''; c.v2id = -1; render(); return; }
-    if (id === c.v3id) { c.v3 = ''; c.v3id = -1; render(); return; }
-    if (!c.v2) { c.v2 = ch.t; c.v2id = id; c.justFilled = 'v2'; } else if (!c.v3) { c.v3 = ch.t; c.v3id = id; c.justFilled = 'v3'; } else return;
-    render();
-  },
-  vslot: (el) => { const c = ui.vs.cur; if (c.checked) return; const k = el.dataset.k; if (!c[k]) return; c[k] = ''; c[k + 'id'] = -1; render(); },
-  vreset: () => { Object.assign(ui.vs.cur, { v2: '', v3: '', v2id: -1, v3id: -1 }); render(); },
+  vmode: (el) => { ui.vs.mode = el.dataset.v; ui.vs.cur.v2 = ''; ui.vs.cur.v3 = ''; render(); if (el.dataset.v === 'type') { const i = document.getElementById('v2'); if (i) i.focus(); } },
+  vchip: (el) => { const c = ui.vs.cur; if (c.checked) return; const t = el.dataset.v; if (t === c.v2 || t === c.v3) return; if (!c.v2) { c.v2 = t; c.justFilled = 'v2'; } else if (!c.v3) { c.v3 = t; c.justFilled = 'v3'; } render(); if (c.v2 && c.v3) setTimeout(() => { if (ui.vs && ui.vs.cur === c) { c.justFilled = null; checkVerb(); } }, 260); },
+  vreset: () => { ui.vs.cur.v2 = ''; ui.vs.cur.v3 = ''; render(); },
   vcheck: () => checkVerb(),
   vnext: () => { ui.vs.idx++; prepVerb(); render(); },
   settings: () => go('settings'),
@@ -1101,7 +1099,7 @@ document.addEventListener('click', (ev) => {
 document.addEventListener('input', (ev) => {
   const el = ev.target; const k = el.dataset && el.dataset.in; if (!k) return;
   if (k === 'dict-q') { ui.q = el.value; const box = document.getElementById('dlist'); if (box) M.morph(box, dictListHtml()); }
-  else if (k === 'big-q') { ui.bigQ = el.value; if (ui.bigWord) { ui.bigWord = null; ui.bigStack = []; render(); const i = document.querySelector('[data-in="big-q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; } const box = document.getElementById('bigres'); if (box) M.morph(box, bigResultsHtml()); }
+  else if (k === 'big-q') { ui.bigQ = el.value; if (ui.bigWord) { ui.bigWord = null; render(); const i = document.querySelector('[data-in="big-q"]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } return; } const box = document.getElementById('bigres'); if (box) M.morph(box, bigResultsHtml()); }
   else if (k === 'imp-name') ui.importData.name = el.value;
   else if (k === 'imp-custom') {
     ui.importData.custom = el.value.replace(/\D/g, ''); ui.importData.size = 'custom';
@@ -1110,6 +1108,15 @@ document.addEventListener('input', (ev) => {
     const h = document.getElementById('split-hint');
     if (h) h.textContent = sizes.length === 1 ? 'Получится один пак без частей.' : 'Получится ' + sizes.length + ' ' + plural(sizes.length, 'часть', 'части', 'частей') + ' по ' + (mn === mx ? mn : mn + '–' + mx) + ' ' + plural(mx, 'слово', 'слова', 'слов') + '. Слова делятся поровну, чтобы последняя часть не оказалась крошечной.';
     document.querySelectorAll('[data-a="imp-size"]').forEach((b) => b.classList.toggle('on', b.dataset.v === 'custom'));
+  }
+  else if (k === 'split-custom') {
+    ui.splitSize = 'custom'; ui.splitCustom = el.value.replace(/\D/g, '');
+    const pack = S.packs.find((p) => p.id === ui.overlay?.id);
+    const n = pack ? packWordIds(pack).filter((id) => S.words[id]).length : 0;
+    const size = parseInt(el.value, 10) || 0; const sizes = size > 0 ? IMP.splitSizes(n, size) : [n];
+    const hint = document.getElementById('pack-split-hint');
+    if (hint) hint.textContent = !n ? 'В паке пока нет слов.' : sizes.length === 1 ? 'Получится одна часть без деления.' : `Получится ${sizes.length} ${plural(sizes.length, 'часть', 'части', 'частей')} примерно по ${Math.min(...sizes)}–${Math.max(...sizes)} слов.`;
+    const button = document.querySelector('[data-a="apply-resplit"]'); if (button) button.disabled = !(n && size > 0);
   }
   else if (k === 'v2' || k === 'v3') {
     ui.vs.cur[k] = el.value;
@@ -1178,3 +1185,8 @@ async function boot() {
   window.__slova = { get state() { return S; }, ui };
 }
 boot();
+
+
+
+
+
